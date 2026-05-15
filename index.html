@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VulnScope – Security Scanner</title>
+
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: radial-gradient(circle at top, #0b1220, #05070d);
+        color: #e6f1ff;
+    }
+
+    header {
+        padding: 20px;
+        text-align: center;
+        font-size: 24px;
+        font-weight: bold;
+        background: linear-gradient(90deg, #00c6ff, #0072ff);
+        color: white;
+        letter-spacing: 1px;
+    }
+
+    .container {
+        max-width: 1000px;
+        margin: auto;
+        padding: 20px;
+    }
+
+    .card {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        backdrop-filter: blur(10px);
+    }
+
+    input {
+        width: 70%;
+        padding: 12px;
+        border-radius: 8px;
+        border: none;
+        outline: none;
+    }
+
+    button {
+        padding: 12px 16px;
+        border: none;
+        border-radius: 8px;
+        background: #00c6ff;
+        color: black;
+        font-weight: bold;
+        cursor: pointer;
+        margin-left: 10px;
+    }
+
+    button:hover {
+        background: #00ffcc;
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 15px;
+    }
+
+    .box {
+        padding: 15px;
+        border-radius: 10px;
+        background: rgba(0,0,0,0.3);
+        border-left: 4px solid #00c6ff;
+    }
+
+    .risk-high { border-left-color: #ff4d4d; }
+    .risk-medium { border-left-color: #ffb84d; }
+    .risk-low { border-left-color: #4dff88; }
+
+    .report {
+        white-space: pre-wrap;
+        font-family: monospace;
+        background: black;
+        padding: 15px;
+        border-radius: 10px;
+        overflow-x: auto;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        margin-top: 5px;
+    }
+
+</style>
+</head>
+
+<body>
+
+<header>VulnScope – Web Security Intelligence Scanner</header>
+
+<div class="container">
+
+    <div class="card">
+        <h3>Target Analyzer</h3>
+        <input id="url" placeholder="Enter website URL (https://example.com)">
+        <button onclick="scan()">Scan</button>
+        <p style="font-size:12px;opacity:0.7;margin-top:10px;">
+            Note: Browser-based scan = HTTP security + simulation only (no real port scanning).
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>Live Security Findings</h3>
+        <div class="grid" id="results"></div>
+    </div>
+
+    <div class="card">
+        <h3>Generated Report</h3>
+        <div class="report" id="report">No scan executed yet.</div>
+    </div>
+
+</div>
+
+<script>
+async function scan() {
+    const url = document.getElementById("url").value.trim();
+    const results = document.getElementById("results");
+    const report = document.getElementById("report");
+
+    if (!url) {
+        alert("Enter a valid URL");
+        return;
+    }
+
+    results.innerHTML = "Scanning...";
+
+    let findings = [];
+
+    try {
+        const res = await fetch(url, { mode: "cors" });
+        
+        // SECURITY HEADERS CHECK
+        const headers = res.headers;
+
+        const xss = headers.get("x-xss-protection");
+        const csp = headers.get("content-security-policy");
+        const hsts = headers.get("strict-transport-security");
+
+        findings.push({
+            title: "Content Security Policy",
+            status: csp ? "Good" : "Missing",
+            risk: csp ? "low" : "high",
+            detail: csp || "No CSP header found"
+        });
+
+        findings.push({
+            title: "XSS Protection",
+            status: xss ? "Enabled" : "Weak",
+            risk: xss ? "low" : "medium",
+            detail: xss || "Missing X-XSS-Protection"
+        });
+
+        findings.push({
+            title: "HSTS Security",
+            status: hsts ? "Enabled" : "Not Found",
+            risk: hsts ? "low" : "high",
+            detail: hsts || "No Strict-Transport-Security header"
+        });
+
+        findings.push({
+            title: "HTTPS Usage",
+            status: url.startsWith("https") ? "Secure" : "Insecure",
+            risk: url.startsWith("https") ? "low" : "high",
+            detail: url.startsWith("https") ? "Encrypted connection" : "No encryption detected"
+        });
+
+    } catch (e) {
+        findings.push({
+            title: "CORS / Access Check",
+            status: "Blocked",
+            risk: "medium",
+            detail: "Target does not allow browser scanning (CORS restriction)"
+        });
+    }
+
+    // SIMULATED PORT SCAN (educational)
+    const ports = [21, 22, 80, 443, 3306];
+    const openPorts = ports.filter(() => Math.random() > 0.5);
+
+    findings.push({
+        title: "Open Ports (Simulated)",
+        status: openPorts.join(", ") || "None detected",
+        risk: openPorts.length > 2 ? "high" : "medium",
+        detail: "Simulation only – real port scanning requires backend tools"
+    });
+
+    render(findings);
+    generateReport(url, findings);
+}
+
+function render(findings) {
+    const results = document.getElementById("results");
+    results.innerHTML = "";
+
+    findings.forEach(f => {
+        const div = document.createElement("div");
+        div.className = "box risk-" + f.risk;
+
+        div.innerHTML = `
+            <strong>${f.title}</strong><br>
+            Status: ${f.status}<br>
+            <span class="badge">${f.risk.toUpperCase()} RISK</span>
+            <p style="font-size:12px;opacity:0.8">${f.detail}</p>
+        `;
+        results.appendChild(div);
+    });
+}
+
+function generateReport(url, findings) {
+    let report = `VULNSCOPE SECURITY REPORT\n`;
+    report += `Target: ${url}\n`;
+    report += `Timestamp: ${new Date().toISOString()}\n\n`;
+
+    findings.forEach(f => {
+        report += `[${f.risk.toUpperCase()}] ${f.title}\n`;
+        report += `Status: ${f.status}\n`;
+        report += `Details: ${f.detail}\n\n`;
+    });
+
+    const riskScore = findings.filter(f => f.risk === "high").length;
+    report += `FINAL RISK SCORE: ${riskScore}/${findings.length}\n`;
+
+    document.getElementById("report").textContent = report;
+}
+</script>
+
+</body>
+</html>
